@@ -84,6 +84,20 @@ void cgra_wait_ready(const cgra_t *cgra);
 void cgra_set_kernel(const cgra_t *cgra, uint32_t kernel_id);
 
 /**
+ * Wait for a request slot and the kernel's base columns, then launch it.
+ *
+ * OpenEdge programs use ascending base-column IMEM blocks. Waiting for the
+ * emitted mask prevents the hardware synchronizer from rotating the request
+ * onto a different contiguous column group.
+ *
+ * @param cgra Pointer to cgra_t representing the target CGRA peripheral.
+ * @param kernel_id Kernel ID emitted in openedge_manifest.json.
+ * @param base_column_mask Column mask emitted in openedge_manifest.json.
+ */
+void cgra_launch_kernel(const cgra_t *cgra, uint32_t kernel_id,
+                        uint32_t base_column_mask);
+
+/**
  * Enable/disable CGRA performance counters.
  * @param cgra Pointer to cgra_t represting the target CGRA peripheral.
  * @param enable (0: disable, 1:enable)

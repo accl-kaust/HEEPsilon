@@ -6,7 +6,11 @@
 #include "cgra.h"
 
 // Kernel 0 => NULL
-#define CGRA_FUNC_TEST 1
+#define CGRA_PROGRAM_KERNEL_ID 1
+#define CGRA_PROGRAM_KERNEL_COLUMN_MASK 0xfu
+#define CGRA_PROGRAM_KERNEL_COLUMN_COUNT 4
+
+static const uint8_t cgra_program_kernel_columns[4] = {0, 1, 2, 3};
 
 uint32_t cgra_kmem_bitstream[CGRA_KMEM_DEPTH] = {
   0x0,

@@ -5,7 +5,7 @@
 
 # Makefile to generates heepsilon files and build the design with fusesoc
 
-.PHONY: clean help
+.PHONY: clean help cgra-fabric cgra-program cgra-program-openedge
 
 TARGET 		?= sim
 FPGA_BOARD 	?= pynq-z2
@@ -22,6 +22,43 @@ export HEEP_DIR = hw/vendor/esl_epfl_x_heep/
 include $(HEEP_DIR)Makefile.venv
 
 HEEPSILON_CFG  ?= heepsilon_cfg.hjson
+
+# Optional program generation. Checked-in application bitstreams remain the
+# default; select OpenEdge explicitly to lower a Grail cgra-mapping/1 package.
+CGRA_PROGRAM_GENERATOR ?=
+OPENEDGE_ROOT           ?= hw/vendor/esl_epfl_cgra
+CGRA_PROGRAM_OUT        ?= build/openedge-program
+CGRA_FABRIC             ?= $(CGRA_PROGRAM_OUT)/openedge_fabric.json
+CGRA_MAPPING            ?=
+CGRA_FIRMWARE_HEADER    ?= sw/applications/$(PROJECT)/cgra_bitstream.h
+CGRA_KERNEL_ID          ?= 1
+CGRA_KERNEL_COLUMNS     ?= 0
+CGRA_KERNEL_START       ?= 0
+CGRA_POINTER_INCREMENT  ?= 4
+
+OPENEDGE_PROGRAM_ARGS = \
+	--cfg "$(HEEPSILON_CFG)" \
+	--openedge-root "$(OPENEDGE_ROOT)" \
+	--kernel-id "$(CGRA_KERNEL_ID)" \
+	--kernel-columns "$(CGRA_KERNEL_COLUMNS)" \
+	--kernel-start-address "$(CGRA_KERNEL_START)" \
+	--pointer-increment "$(CGRA_POINTER_INCREMENT)"
+
+cgra-fabric: heepsilon-gen
+	$(PYTHON) util/cgra_program.py $(OPENEDGE_PROGRAM_ARGS) \
+		--fabric-out "$(CGRA_FABRIC)"
+
+cgra-program: cgra-program-$(CGRA_PROGRAM_GENERATOR)
+
+cgra-program-openedge: heepsilon-gen
+	@test -n "$(CGRA_MAPPING)" || { \
+		echo "CGRA_MAPPING is required for CGRA_PROGRAM_GENERATOR=openedge" >&2; \
+		exit 2; \
+	}
+	$(PYTHON) util/cgra_program.py $(OPENEDGE_PROGRAM_ARGS) \
+		--mapping "$(CGRA_MAPPING)" \
+		--output-dir "$(CGRA_PROGRAM_OUT)" \
+		--firmware-header "$(CGRA_FIRMWARE_HEADER)"
 
 heepsilon-gen:
 	$(PYTHON) util/heepsilon_gen.py --cfg $(HEEPSILON_CFG) --outdir hw/vendor/esl_epfl_cgra/hw/rtl --pkg-sv hw/vendor/esl_epfl_cgra/hw/rtl/cgra_pkg.sv.tpl
@@ -103,6 +140,10 @@ XHEEP_MAKE = $(HEEP_DIR)/external.mk
 include $(XHEEP_MAKE)
 
 # Add a dependency on the existing app target of XHEEP to create a link to the build folder
+ifeq ($(CGRA_PROGRAM_GENERATOR),openedge)
+app: cgra-program
+endif
+
 app: link_build
 
 clean-app: link_rm

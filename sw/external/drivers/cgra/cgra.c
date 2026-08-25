@@ -50,6 +50,14 @@ void cgra_set_kernel(const cgra_t *cgra, uint32_t kernel_id) {
   mmio_region_write32(cgra->base_addr, (ptrdiff_t)(CGRA_KERNEL_ID_REG_OFFSET), kernel_id);
 }
 
+void cgra_launch_kernel(const cgra_t *cgra, uint32_t kernel_id,
+                        uint32_t base_column_mask) {
+  cgra_wait_ready(cgra);
+  while ((cgra_get_status(cgra) & base_column_mask) != 0) {
+  }
+  cgra_set_kernel(cgra, kernel_id);
+}
+
 void cgra_perf_cnt_enable(const cgra_t *cgra, bool enable) {
   mmio_region_write32(cgra->base_addr, (ptrdiff_t)(CGRA_PERF_CNT_ENABLE_REG_OFFSET), enable);
 }

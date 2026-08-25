@@ -7,8 +7,8 @@
   target_dir: "esl_epfl_cgra",
 
   upstream: {
-    url: "https://github.com/esl-epfl/OpenEdgeCGRA.git",
-    rev: "4a179fcf6faee18765f66baa0a30af91e3840728",
+    url: "https://github.com/accl-kaust/OpenEdgeCGRA.git",
+    rev: "c902b419105be20701aa3ba6f5e4f6e925aa6136",
   },
 
   patch_dir: "patches/esl_epfl_cgra",
