@@ -188,6 +188,51 @@ class OpenEdgeProgramTest(unittest.TestCase):
             + ["0x0u"] * 30
             + ["0x0u", "0x301u", "0x0u", "0x0u"],
         )
+        compiler = shutil.which("cc")
+        if compiler is None:
+            self.skipTest("host C compiler is unavailable")
+        include = self.directory / "firmware-include"
+        include.mkdir()
+        source = self.directory / "firmware_header_check.c"
+        source.write_text(
+            f'#include "{header}"\nint main(void) {{ return 0; }}\n',
+            encoding="ascii",
+        )
+
+        def compile_header(max_columns, instructions_per_pe):
+            (include / "cgra.h").write_text(
+                f"""
+#include <stdint.h>
+#define CGRA_N_ROWS 2
+#define CGRA_N_COLS 2
+#define CGRA_MAX_COLS {max_columns}
+#define CGRA_CMEM_TOT_DEPTH 64
+#define CGRA_KMEM_DEPTH 4
+#define CGRA_RCS_NUM_CREG {instructions_per_pe}
+""",
+                encoding="ascii",
+            )
+            return subprocess.run(
+                [
+                    compiler,
+                    "-std=c11",
+                    "-fsyntax-only",
+                    f"-I{include}",
+                    str(source),
+                ],
+                check=False,
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+            )
+
+        matching = compile_header(2, 8)
+        self.assertEqual(matching.returncode, 0, matching.stdout)
+        wrong_max_columns = compile_header(1, 8)
+        self.assertNotEqual(wrong_max_columns.returncode, 0)
+        wrong_instruction_slots = compile_header(2, 4)
+        self.assertNotEqual(wrong_instruction_slots.returncode, 0)
+
 
     def test_unsorted_kernel_columns_are_not_reordered(self):
         with self.assertRaisesRegex(Exception, "strictly ascending"):
@@ -316,6 +361,9 @@ typedef struct cgra { mmio_region_t base_addr; } cgra_t;
 uint32_t mmio_region_read32(mmio_region_t region, ptrdiff_t offset);
 void mmio_region_write32(mmio_region_t region, ptrdiff_t offset, uint32_t value);
 uint32_t cgra_get_status(const cgra_t *cgra);
+void cgra_set_read_ptrs(
+    const cgra_t *cgra, uintptr_t first_read_ptr, size_t read_ptr_stride,
+    const uint8_t physical_columns[], uint8_t column_count);
 void cgra_launch_kernel(
     const cgra_t *cgra, uint32_t kernel_id, uint32_t base_column_mask);
 #endif
@@ -333,6 +381,9 @@ void cgra_launch_kernel(
 static unsigned kernel_reads;
 static unsigned status_reads;
 static uint32_t launched_kernel;
+static unsigned pointer_writes;
+static ptrdiff_t pointer_offsets[2];
+static uint32_t pointer_values[2];
 
 uint32_t mmio_region_read32(mmio_region_t region, ptrdiff_t offset) {
   (void)region;
@@ -350,13 +401,26 @@ void mmio_region_write32(
   (void)region;
   if (offset == CGRA_KERNEL_ID_REG_OFFSET) {
     launched_kernel = value;
+    return;
+  }
+  if (pointer_writes < 2) {
+    pointer_offsets[pointer_writes] = offset;
+    pointer_values[pointer_writes++] = value;
   }
 }
 
 int main(void) {
   cgra_t cgra = {{0}};
+  const uint8_t physical_columns[2] = {2, 3};
+  cgra_set_read_ptrs(&cgra, 0x1000, 0x20, physical_columns, 2);
   cgra_launch_kernel(&cgra, 3, 1);
-  return kernel_reads == 2 && status_reads == 2 && launched_kernel == 3 ? 0 : 1;
+  return pointer_writes == 2
+      && pointer_offsets[0] == CGRA_PTR_IN_COL_0_REG_OFFSET + 0x8 * 2
+      && pointer_offsets[1] == CGRA_PTR_IN_COL_0_REG_OFFSET + 0x8 * 3
+      && pointer_values[0] == 0x1000
+      && pointer_values[1] == 0x1020
+      && kernel_reads == 2 && status_reads == 2 && launched_kernel == 3
+      ? 0 : 1;
 }
 """,
             encoding="ascii",

@@ -33,6 +33,18 @@ void cgra_set_read_ptr(const cgra_t *cgra, uint32_t read_ptr, uint8_t column_idx
   mmio_region_write32(cgra->base_addr, (ptrdiff_t)(CGRA_PTR_IN_COL_0_REG_OFFSET+0x8*column_idx), read_ptr);
 }
 
+void cgra_set_read_ptrs(const cgra_t *cgra, uintptr_t first_read_ptr,
+                        size_t read_ptr_stride,
+                        const uint8_t physical_columns[],
+                        uint8_t column_count) {
+  for (uint8_t kernel_column = 0; kernel_column < column_count;
+       ++kernel_column) {
+    cgra_set_read_ptr(
+        cgra, (uint32_t)(first_read_ptr + kernel_column * read_ptr_stride),
+        physical_columns[kernel_column]);
+  }
+}
+
 void cgra_set_write_ptr(const cgra_t *cgra, uint32_t write_ptr, uint8_t column_idx) {
   // Each column has 2 pointers so increment the address by 0x8 (i.e., 2 x 32 bit addresses) multiply by the column index
   mmio_region_write32(cgra->base_addr, (ptrdiff_t)(CGRA_PTR_OUT_COL_0_REG_OFFSET+0x8*column_idx), write_ptr);

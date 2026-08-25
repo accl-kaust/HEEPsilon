@@ -5,6 +5,7 @@
 #ifndef _CGRA_H_
 #define _CGRA_H_
 
+#include <stddef.h>
 #include <stdint.h>
 
 #include "mmio.h"
@@ -61,6 +62,19 @@ typedef struct cgra {
  * @param column_idx Column number to which write the read_ptr address
  */
 void cgra_set_read_ptr(const cgra_t *cgra, uint32_t read_ptr, uint8_t column_idx);
+
+/**
+ * Set one read pointer per logical kernel column on its physical column.
+ * @param cgra Pointer to cgra_t representing the target CGRA peripheral.
+ * @param first_read_ptr Address of logical kernel column zero's pointer slot.
+ * @param read_ptr_stride Byte distance between logical column pointer slots.
+ * @param physical_columns Physical column for each logical kernel column.
+ * @param column_count Number of logical kernel columns.
+ */
+void cgra_set_read_ptrs(const cgra_t *cgra, uintptr_t first_read_ptr,
+                        size_t read_ptr_stride,
+                        const uint8_t physical_columns[],
+                        uint8_t column_count);
 
 /**
  * Write to write_ptr register of the CGRA control registers.

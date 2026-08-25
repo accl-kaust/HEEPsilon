@@ -156,9 +156,19 @@ def _validate_manifest(manifest, imem_words, kmem_words):
     rows = _manifest_integer(parameters, "cgra_num_rows")
     columns_total = _manifest_integer(parameters, "cgra_num_columns")
     max_columns = _manifest_integer(parameters, "cgra_max_columns")
+    instructions_per_pe = _manifest_integer(
+        parameters, "cgra_rcs_num_instr"
+    )
     context_depth = _manifest_integer(parameters, "cgra_cmem_bk_depth")
     kernel_depth = _manifest_integer(parameters, "cgra_kmem_depth")
-    if min(rows, columns_total, max_columns, context_depth, kernel_depth) < 1:
+    if min(
+        rows,
+        columns_total,
+        max_columns,
+        instructions_per_pe,
+        context_depth,
+        kernel_depth,
+    ) < 1:
         raise ArtifactError("manifest parameters must be positive")
     if max_columns > columns_total:
         raise ArtifactError("manifest maximum columns exceed physical columns")
@@ -268,6 +278,12 @@ def write_firmware_header(imem_path, kmem_path, manifest_path, output_path):
 #endif
 #if CGRA_N_COLS != {parameters["cgra_num_columns"]}
 #error Generated OpenEdge column count does not match this CGRA
+#endif
+#if CGRA_MAX_COLS != {parameters["cgra_max_columns"]}
+#error Generated OpenEdge maximum columns do not match this CGRA
+#endif
+#if CGRA_RCS_NUM_CREG != {parameters["cgra_rcs_num_instr"]}
+#error Generated OpenEdge instruction slots do not match this CGRA
 #endif
 #if CGRA_CMEM_TOT_DEPTH != {len(imem_words)}
 #error Generated OpenEdge IMEM size does not match this CGRA
