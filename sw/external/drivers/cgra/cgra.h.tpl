@@ -64,17 +64,18 @@ typedef struct cgra {
 void cgra_set_read_ptr(const cgra_t *cgra, uint32_t read_ptr, uint8_t column_idx);
 
 /**
- * Set one read pointer per logical kernel column on its physical column.
+ * Wait for a request slot, then map physical input rows to logical pointers.
  * @param cgra Pointer to cgra_t representing the target CGRA peripheral.
- * @param first_read_ptr Address of logical kernel column zero's pointer slot.
- * @param read_ptr_stride Byte distance between logical column pointer slots.
- * @param physical_columns Physical column for each logical kernel column.
- * @param column_count Number of logical kernel columns.
+ * @param physical_read_ptr_base Address of physical column zero's input row.
+ * @param physical_read_ptr_stride Byte distance between physical input rows.
+ * @param physical_columns Physical payload row for each logical kernel column.
+ * @param column_count Number of logical kernel columns and pointer registers.
  */
-void cgra_set_read_ptrs(const cgra_t *cgra, uintptr_t first_read_ptr,
-                        size_t read_ptr_stride,
-                        const uint8_t physical_columns[],
-                        uint8_t column_count);
+void cgra_prepare_read_ptrs(const cgra_t *cgra,
+                            uintptr_t physical_read_ptr_base,
+                            size_t physical_read_ptr_stride,
+                            const uint8_t physical_columns[],
+                            uint8_t column_count);
 
 /**
  * Write to write_ptr register of the CGRA control registers.

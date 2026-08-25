@@ -160,10 +160,11 @@ int main(void) {
   // Enable performance counters
   cgra_perf_cnt_enable(&cgra, 1);
   int8_t column_idx;
-  // Map logical pointer slots onto the exact physical OpenEdge columns.
-  cgra_set_read_ptrs(&cgra, (uintptr_t)cgra_input, sizeof(cgra_input[0]),
-                     cgra_program_kernel_columns,
-                     CGRA_PROGRAM_KERNEL_COLUMN_COUNT);
+  // Place physical input rows into ordinal pointer slots after request-ready.
+  cgra_prepare_read_ptrs(&cgra, (uintptr_t)cgra_input,
+                         sizeof(cgra_input[0]),
+                         cgra_program_kernel_columns,
+                         CGRA_PROGRAM_KERNEL_COLUMN_COUNT);
 
   // Preserve the emitted IMEM column-block ordering during launch.
   cgra_launch_kernel(&cgra, CGRA_PROGRAM_KERNEL_ID,

@@ -361,9 +361,11 @@ typedef struct cgra { mmio_region_t base_addr; } cgra_t;
 uint32_t mmio_region_read32(mmio_region_t region, ptrdiff_t offset);
 void mmio_region_write32(mmio_region_t region, ptrdiff_t offset, uint32_t value);
 uint32_t cgra_get_status(const cgra_t *cgra);
-void cgra_set_read_ptrs(
-    const cgra_t *cgra, uintptr_t first_read_ptr, size_t read_ptr_stride,
-    const uint8_t physical_columns[], uint8_t column_count);
+void cgra_wait_ready(const cgra_t *cgra);
+void cgra_prepare_read_ptrs(
+    const cgra_t *cgra, uintptr_t physical_read_ptr_base,
+    size_t physical_read_ptr_stride, const uint8_t physical_columns[],
+    uint8_t column_count);
 void cgra_launch_kernel(
     const cgra_t *cgra, uint32_t kernel_id, uint32_t base_column_mask);
 #endif
@@ -384,6 +386,7 @@ static uint32_t launched_kernel;
 static unsigned pointer_writes;
 static ptrdiff_t pointer_offsets[2];
 static uint32_t pointer_values[2];
+static unsigned ready_reads_before_pointers;
 
 uint32_t mmio_region_read32(mmio_region_t region, ptrdiff_t offset) {
   (void)region;
@@ -404,6 +407,9 @@ void mmio_region_write32(
     return;
   }
   if (pointer_writes < 2) {
+    if (pointer_writes == 0) {
+      ready_reads_before_pointers = kernel_reads;
+    }
     pointer_offsets[pointer_writes] = offset;
     pointer_values[pointer_writes++] = value;
   }
@@ -412,14 +418,15 @@ void mmio_region_write32(
 int main(void) {
   cgra_t cgra = {{0}};
   const uint8_t physical_columns[2] = {2, 3};
-  cgra_set_read_ptrs(&cgra, 0x1000, 0x20, physical_columns, 2);
+  cgra_prepare_read_ptrs(&cgra, 0x1000, 0x20, physical_columns, 2);
   cgra_launch_kernel(&cgra, 3, 1);
   return pointer_writes == 2
-      && pointer_offsets[0] == CGRA_PTR_IN_COL_0_REG_OFFSET + 0x8 * 2
-      && pointer_offsets[1] == CGRA_PTR_IN_COL_0_REG_OFFSET + 0x8 * 3
-      && pointer_values[0] == 0x1000
-      && pointer_values[1] == 0x1020
-      && kernel_reads == 2 && status_reads == 2 && launched_kernel == 3
+      && pointer_offsets[0] == CGRA_PTR_IN_COL_0_REG_OFFSET
+      && pointer_offsets[1] == CGRA_PTR_IN_COL_0_REG_OFFSET + 0x8
+      && pointer_values[0] == 0x1040
+      && pointer_values[1] == 0x1060
+      && ready_reads_before_pointers == 2
+      && kernel_reads == 3 && status_reads == 2 && launched_kernel == 3
       ? 0 : 1;
 }
 """,

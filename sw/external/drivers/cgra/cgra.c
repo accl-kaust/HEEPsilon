@@ -33,15 +33,20 @@ void cgra_set_read_ptr(const cgra_t *cgra, uint32_t read_ptr, uint8_t column_idx
   mmio_region_write32(cgra->base_addr, (ptrdiff_t)(CGRA_PTR_IN_COL_0_REG_OFFSET+0x8*column_idx), read_ptr);
 }
 
-void cgra_set_read_ptrs(const cgra_t *cgra, uintptr_t first_read_ptr,
-                        size_t read_ptr_stride,
-                        const uint8_t physical_columns[],
-                        uint8_t column_count) {
+void cgra_prepare_read_ptrs(const cgra_t *cgra,
+                            uintptr_t physical_read_ptr_base,
+                            size_t physical_read_ptr_stride,
+                            const uint8_t physical_columns[],
+                            uint8_t column_count) {
+  cgra_wait_ready(cgra);
   for (uint8_t kernel_column = 0; kernel_column < column_count;
        ++kernel_column) {
     cgra_set_read_ptr(
-        cgra, (uint32_t)(first_read_ptr + kernel_column * read_ptr_stride),
-        physical_columns[kernel_column]);
+        cgra,
+        (uint32_t)(physical_read_ptr_base
+                   + physical_columns[kernel_column]
+                         * physical_read_ptr_stride),
+        kernel_column);
   }
 }
 
