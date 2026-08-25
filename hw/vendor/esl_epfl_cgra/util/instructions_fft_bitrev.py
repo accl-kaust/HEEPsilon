@@ -5,9 +5,7 @@
 ker_col_needed = 1
 ker_num_instr  = 11
 
-ker_conf_words[ker_next_id] = get_bin(int(pow(2,ker_col_needed))-1,CGRA_N_COL) +\
-                              get_bin(ker_start_add, CGRA_IMEM_NL_LOG2) +\
-                              get_bin(ker_num_instr-1, RCS_NUM_CREG_LOG2)
+ker_conf_words[ker_next_id] = kernel_word(ker_col_needed, ker_start_add, ker_num_instr)
 
 # Save current start address
 start_add     = ker_start_add
@@ -35,7 +33,7 @@ rcs_instructions[0][start_add+ 5] = [  "R0",  "IMM", "SADD", "R0",    "-", "8"]
 rcs_instructions[0][start_add+ 6] = rcs_nop_instr
 rcs_instructions[0][start_add+ 7] = rcs_nop_instr
 
-rcs_instructions[0][start_add+ 8] = [ "RCB",  "IMM",  "SLT",  "-",    "-", "2"]
+rcs_instructions[0][start_add+ 8] = [ "RCB",  "IMM",  "SLL",  "-",    "-", "2"]
 rcs_instructions[0][start_add+ 9] = [  "R1", "SELF", "SADD",  "-",    "-", "-"]
 rcs_instructions[0][start_add+10] = [  "R2", "SELF",  "SWI",  "-",    "-", "-"]
 
@@ -47,13 +45,13 @@ rcs_instructions[0][start_add+10] = [  "R2", "SELF",  "SWI",  "-",    "-", "-"]
 # PROLOGUE
 rcs_instructions[1][start_add+ 0] = [   "-",    "-",  "LWD", "R0",    "-", "4"]
 rcs_instructions[1][start_add+ 1] = [   "-",    "-",  "LWD", "R1",    "-", "4"]
-rcs_instructions[1][start_add+ 2] = [ "RCB",  "IMM",  "SLT",  "-",    "-", "2"]
+rcs_instructions[1][start_add+ 2] = [ "RCB",  "IMM",  "SLL",  "-",    "-", "2"]
 rcs_instructions[1][start_add+ 3] = [  "R0", "SELF", "SADD", "R0",    "-", "-"]
 
 # ITERATION LOOP
 rcs_instructions[1][start_add+ 4] = [   "-",   "R0",  "LWI", "R2",    "-", "-"]
 rcs_instructions[1][start_add+ 5] = [  "R0",  "IMM", "SADD", "R0",    "-", "8"]
-rcs_instructions[1][start_add+ 6] = [  "R3",  "IMM",  "SLT",  "-",    "-", "1"]
+rcs_instructions[1][start_add+ 6] = [  "R3",  "IMM",  "SLL",  "-",    "-", "1"]
 rcs_instructions[1][start_add+ 7] = ["SELF",  "RCB",  "LOR", "R3",    "-", "-"]
 
 rcs_instructions[1][start_add+ 8] = ["ZERO", "ZERO", "SADD", "R3",    "-", "-"] # R3=0
@@ -75,7 +73,7 @@ rcs_instructions[2][start_add+ 3] = rcs_nop_instr
 rcs_instructions[2][start_add+ 4] = ["ZERO",   "R0", "SADD", "R2",    "-", "-"] # R2=R0
 rcs_instructions[2][start_add+ 5] = rcs_nop_instr
 rcs_instructions[2][start_add+ 6] = [  "R2",  "IMM", "LAND",  "-",    "-", "1"]
-rcs_instructions[2][start_add+ 7] = [  "R2",  "IMM",  "SRT", "R2",    "-", "1"]
+rcs_instructions[2][start_add+ 7] = [  "R2",  "IMM",  "SRL", "R2",    "-", "1"]
 
 rcs_instructions[2][start_add+ 8] = [  "R0",  "IMM", "SADD", "R0",    "-", "1"]
 rcs_instructions[2][start_add+ 9] = rcs_nop_instr

@@ -157,26 +157,18 @@ int main(void) {
   cgra_input[3][7] = (int32_t)&cgra_res[3][3][0];
 
   PRINTF("Running functionality check on CGRA...");
-  // Check the CGRA can accept a new request
-  cgra_wait_ready(&cgra);
   // Enable performance counters
   cgra_perf_cnt_enable(&cgra, 1);
   int8_t column_idx;
-  // Set CGRA kernel pointers
-  column_idx = 0;
-  cgra_set_read_ptr(&cgra, (uint32_t) cgra_input[0], column_idx);
-  // Set CGRA kernel pointers column 1
-  column_idx = 1;
-  cgra_set_read_ptr(&cgra, (uint32_t) cgra_input[1], column_idx);
-  // Set CGRA kernel pointers column 2
-  column_idx = 2;
-  cgra_set_read_ptr(&cgra, (uint32_t) cgra_input[2], column_idx);
-  // Set CGRA kernel pointers column 3
-  column_idx = 3;
-  cgra_set_read_ptr(&cgra, (uint32_t) cgra_input[3], column_idx);
+  // Place physical input rows into ordinal pointer slots after request-ready.
+  cgra_prepare_read_ptrs(&cgra, (uintptr_t)cgra_input,
+                         sizeof(cgra_input[0]),
+                         cgra_program_kernel_columns,
+                         CGRA_PROGRAM_KERNEL_COLUMN_COUNT);
 
-  // Launch CGRA kernel
-  cgra_set_kernel(&cgra, CGRA_FUNC_TEST);
+  // Preserve the emitted IMEM column-block ordering during launch.
+  cgra_launch_kernel(&cgra, CGRA_PROGRAM_KERNEL_ID,
+                     CGRA_PROGRAM_KERNEL_COLUMN_MASK);
 
   // Wait CGRA is done
   cgra_intr_flag=0;

@@ -8,7 +8,7 @@
 {
   upstream:
   {
-    url: https://github.com/esl-epfl/OpenEdgeCGRA.git
-    rev: 4a179fcf6faee18765f66baa0a30af91e3840728
+    url: https://github.com/accl-kaust/OpenEdgeCGRA.git
+    rev: c57c6f714413498c85836dd65716a63a30af81fa
   }
 }

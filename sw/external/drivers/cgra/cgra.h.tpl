@@ -5,6 +5,7 @@
 #ifndef _CGRA_H_
 #define _CGRA_H_
 
+#include <stddef.h>
 #include <stdint.h>
 
 #include "mmio.h"
@@ -63,6 +64,20 @@ typedef struct cgra {
 void cgra_set_read_ptr(const cgra_t *cgra, uint32_t read_ptr, uint8_t column_idx);
 
 /**
+ * Wait for a request slot, then map physical input rows to logical pointers.
+ * @param cgra Pointer to cgra_t representing the target CGRA peripheral.
+ * @param physical_read_ptr_base Address of physical column zero's input row.
+ * @param physical_read_ptr_stride Byte distance between physical input rows.
+ * @param physical_columns Physical payload row for each logical kernel column.
+ * @param column_count Number of logical kernel columns and pointer registers.
+ */
+void cgra_prepare_read_ptrs(const cgra_t *cgra,
+                            uintptr_t physical_read_ptr_base,
+                            size_t physical_read_ptr_stride,
+                            const uint8_t physical_columns[],
+                            uint8_t column_count);
+
+/**
  * Write to write_ptr register of the CGRA control registers.
  * @param cgra Pointer to cgra_t represting the target CGRA peripheral.
  * @param write_ptr Any valid memory address.
@@ -82,6 +97,20 @@ void cgra_wait_ready(const cgra_t *cgra);
  * @param kernel_id Kernel ID to execute
  */
 void cgra_set_kernel(const cgra_t *cgra, uint32_t kernel_id);
+
+/**
+ * Wait for a request slot and the kernel's base columns, then launch it.
+ *
+ * OpenEdge programs use ascending base-column IMEM blocks. Waiting for the
+ * emitted mask prevents the hardware synchronizer from rotating the request
+ * onto a different contiguous column group.
+ *
+ * @param cgra Pointer to cgra_t representing the target CGRA peripheral.
+ * @param kernel_id Kernel ID emitted in openedge_manifest.json.
+ * @param base_column_mask Column mask emitted in openedge_manifest.json.
+ */
+void cgra_launch_kernel(const cgra_t *cgra, uint32_t kernel_id,
+                        uint32_t base_column_mask);
 
 /**
  * Enable/disable CGRA performance counters.

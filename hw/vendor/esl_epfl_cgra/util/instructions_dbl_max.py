@@ -5,9 +5,7 @@
 ker_col_needed = 1
 ker_num_instr  = 14
 
-ker_conf_words[ker_next_id] = get_bin(int(pow(2,ker_col_needed))-1,CGRA_N_COL) +\
-                              get_bin(ker_start_add, CGRA_IMEM_NL_LOG2) +\
-                              get_bin(ker_num_instr-1, RCS_NUM_CREG_LOG2)
+ker_conf_words[ker_next_id] = kernel_word(ker_col_needed, ker_start_add, ker_num_instr)
 
 # Save current start address
 start_add     = ker_start_add
