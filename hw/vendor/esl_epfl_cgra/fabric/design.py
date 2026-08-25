@@ -841,13 +841,13 @@ class OpenEdgeDesign:
                     f"PC {pc} has multiple branch requests; RTL accepts exactly one"
                 )
 
-        backward = any(
-            target < pc for pc, target, _ in control_flow if target >= 0
+        recurrent = any(
+            target <= pc for pc, target, _ in control_flow if target >= 0
         )
         indirect = any(target < 0 for _, target, _ in control_flow)
-        if not exit_pcs and not backward and not indirect:
+        if not exit_pcs and not recurrent and not indirect:
             raise FabricError(
-                "native program needs an explicit EXIT or backward branch; "
+                "native program needs an explicit EXIT or recurrent branch; "
                 "OpenEdgeDesign never appends hidden control flow"
             )
         if control_flow and exit_pcs:

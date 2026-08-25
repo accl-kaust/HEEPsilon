@@ -463,5 +463,5 @@ def test_unrepresentable_schedule_is_rejected():
         ({"node": "a", "instance": "pe.0.0", "template": "exec.ADD", "time": 0},),
         ii=1,
     )
-    with pytest.raises(FabricError, match="explicit EXIT or backward branch"):
+    with pytest.raises(FabricError, match="explicit EXIT or recurrent branch"):
         design.lower_mapping(missing_control)

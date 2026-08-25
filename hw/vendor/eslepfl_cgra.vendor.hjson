@@ -8,7 +8,7 @@
 
   upstream: {
     url: "https://github.com/accl-kaust/OpenEdgeCGRA.git",
-    rev: "3550a7276a574d2a817a78882ac532ac0474c9bb",
+    rev: "bd4522a464070c53fb36deeb47a9404ac9c30aa3",
   },
 
   patch_dir: "patches/esl_epfl_cgra",
