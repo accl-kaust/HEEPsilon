@@ -104,6 +104,7 @@ class Template:
     immediates: Tuple[Tuple[str, str], ...] = ()
     hop_weight: Optional[int] = None
     attrs: Mapping[str, Any] = field(default_factory=dict)
+    coupled_outputs: Tuple[Tuple[str, ...], ...] = ()
 
     def __post_init__(self):
         if not self.id or self.role not in ("exec", "route") or not self.operation:
@@ -132,6 +133,27 @@ class Template:
             raise FabricError(f"template {self.id} inputs must be consumed at offset zero")
         if any(offset < 0 for _, offset in self.outputs):
             raise FabricError(f"template {self.id} has a negative output offset")
+        output_times = {pin: offset for pin, offset in self.outputs}
+        coupled_pins = []
+        for group in self.coupled_outputs:
+            if len(group) < 2:
+                raise FabricError(
+                    f"template {self.id} coupled output groups need at least two pins"
+                )
+            if not set(group) <= set(output_times):
+                raise FabricError(
+                    f"template {self.id} coupled output groups must name "
+                    "declared outputs"
+                )
+            if len({output_times[pin] for pin in group}) != 1:
+                raise FabricError(
+                    f"template {self.id} coupled outputs need equal access time"
+                )
+            coupled_pins.extend(group)
+        if len(set(coupled_pins)) != len(coupled_pins):
+            raise FabricError(
+                f"template {self.id} coupled output groups must be disjoint"
+            )
 
     def to_wire(self):
         result = {
@@ -142,6 +164,10 @@ class Template:
             "outs": [list(item) for item in self.outputs],
             "am": [allocation.to_wire() for allocation in self.allocations],
         }
+        if self.coupled_outputs:
+            result["coupledOutputs"] = [
+                list(group) for group in self.coupled_outputs
+            ]
         if self.symmetric:
             result["sym"] = [list(group) for group in self.symmetric]
         if self.binds:

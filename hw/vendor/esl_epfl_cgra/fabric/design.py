@@ -266,6 +266,7 @@ class OpenEdgeDesign:
                 ("data_out", 1),
                 ("flag_out", 1),
             )
+            result_coupling = (("data_out", "flag_out"),)
             alu_inputs = (
                 ("alu_a", 0),
                 ("alu_b", 0),
@@ -293,6 +294,7 @@ class OpenEdgeDesign:
                         if generic in _COMMUTATIVE
                         else (),
                         attrs=attrs,
+                        coupled_outputs=result_coupling,
                     ),
                     _Action("operation", operation=native),
                 )
@@ -310,6 +312,7 @@ class OpenEdgeDesign:
                             operation_allocations,
                             immediates=((pin, "immediate"),),
                             attrs=dict(attrs, immediate_operand=side.lower()),
+                            coupled_outputs=result_coupling,
                         ),
                         _Action("operation_immediate",
                         field="mux_a" if side == "LHS" else "mux_b",
@@ -328,6 +331,7 @@ class OpenEdgeDesign:
                     operation_allocations,
                     binds=(Bind("immediate", "node_literal"),),
                     attrs={"native_operation": "SADD", "immediate_operand": "lhs"},
+                    coupled_outputs=result_coupling,
                 ),
                 _Action(
                     "constant",
@@ -353,6 +357,7 @@ class OpenEdgeDesign:
                         "native_operation": "BZFA",
                         "predicate": "zero flag; false/true mux inputs are swapped",
                     },
+                    coupled_outputs=result_coupling,
                 ),
                 _Action("operation", operation="BZFA"),
             )
@@ -406,6 +411,7 @@ class OpenEdgeDesign:
                         attrs=dict(
                             memory_attrs, native_operation=operation, access=memory
                         ),
+                        coupled_outputs=result_coupling if outputs else (),
                     ),
                     _Action(
                         "operation",

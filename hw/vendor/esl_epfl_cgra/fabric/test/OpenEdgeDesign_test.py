@@ -11,6 +11,7 @@ from fabric.abi import (
     encode_instruction,
     encode_kernel_word,
 )
+from fabric.model import Template
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -305,6 +306,60 @@ def test_fabric_declares_explicit_bind_sources_and_uniform_route_cost():
     assert design.fabric_document()["transport"]["io_ports"] == {
         f"pe.0.{row}": ["column_pointer_pair", 0] for row in range(4)
     }
+
+def test_result_aliases_are_explicit_on_the_wire():
+    design = OpenEdgeDesign(kernel_columns=(0,))
+    templates = {
+        template["id"]: template
+        for template in design.fabric_document()["types"]["openedge_pe"]["templates"]
+    }
+    for template_id in (
+        "exec.ADD",
+        "exec.ADD_IMM_LHS",
+        "exec.CONST",
+        "exec.SELECT",
+        "exec.INPUT",
+        "exec.LOAD",
+    ):
+        assert templates[template_id]["coupledOutputs"] == [
+            ["data_out", "flag_out"]
+        ]
+    for template_id in (
+        "exec.OUTPUT",
+        "exec.STORE",
+        "exec.JUMP_IMM",
+        "exec.EXIT",
+        "route.SELF",
+        "route_flag.SELF",
+        "reg0.hold0",
+    ):
+        assert "coupledOutputs" not in templates[template_id]
+
+
+def test_coupled_output_groups_are_schema_checked():
+    common = {
+        "id": "exec.TEST",
+        "role": "exec",
+        "operation": "TEST",
+        "outputs": (("data", 1), ("flag", 1), ("other", 1)),
+    }
+    assert Template(
+        **common, coupled_outputs=(("data", "flag"),)
+    ).to_wire()["coupledOutputs"] == [["data", "flag"]]
+    with pytest.raises(FabricError, match="at least two"):
+        Template(**common, coupled_outputs=(("data",),))
+    with pytest.raises(FabricError, match="declared outputs"):
+        Template(**common, coupled_outputs=(("data", "missing"),))
+    with pytest.raises(FabricError, match="equal access time"):
+        Template(
+            **dict(common, outputs=(("data", 1), ("flag", 2))),
+            coupled_outputs=(("data", "flag"),),
+        )
+    with pytest.raises(FabricError, match="disjoint"):
+        Template(
+            **common,
+            coupled_outputs=(("data", "flag"), ("flag", "other")),
+        )
 
 
 def test_one_producer_fans_out_to_data_and_select_flag_planes():
