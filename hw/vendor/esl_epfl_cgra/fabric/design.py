@@ -317,7 +317,7 @@ class OpenEdgeDesign:
                     attrs={"native_operation": "SADD", "immediate_operand": "lhs"},
                 ),
                 _Action(
-                    "operation_immediate",
+                    "constant",
                     field="mux_a",
                     value="IMM",
                     operation="SADD",
@@ -487,6 +487,29 @@ class OpenEdgeDesign:
                         operation_allocations,
                         hop_weight=1,
                         attrs={"native_operation": "SADD", "source": source},
+                    ),
+                    _Action(
+                        "operation",
+                        field="mux_a",
+                        value=source,
+                        operation="SADD",
+                    ),
+                )
+            for source in _FLAG_SOURCES:
+                add(
+                    Template(
+                        f"route_flag.{source}",
+                        "route",
+                        "ROUTE_FLAG",
+                        ((f"flag_{source}", 0),),
+                        (("flag_out", 1),),
+                        operation_allocations,
+                        hop_weight=1,
+                        attrs={
+                            "native_operation": "SADD",
+                            "source": source,
+                            "coupled_data_source": f"src_{source}",
+                        },
                     ),
                     _Action(
                         "operation",
@@ -767,7 +790,7 @@ class OpenEdgeDesign:
                 except FabricError as error:
                     raise FabricError(f"{source}: {error}") from error
                 self._claim(word_claims, "immediate", semantic, source)
-            if action.operation == "SADD" and action.kind == "operation_immediate":
+            if action.kind == "constant":
                 self._claim(word_claims, "mux_b", "ZERO", source)
             if action.memory is not None:
                 kind = "read" if action.memory.endswith("read") else "write"

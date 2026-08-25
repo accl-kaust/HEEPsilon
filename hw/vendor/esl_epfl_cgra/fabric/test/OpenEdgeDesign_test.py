@@ -123,6 +123,54 @@ def test_parameterized_widths_and_kernel_word_follow_rtl_package():
     assert word == (0b000110 << 11) | (32 << 4) | 8
 
 
+@pytest.mark.parametrize(
+    ("side", "route_template", "immediate", "expected"),
+    (
+        ("LHS", "mux_b.SELF", -3, Instruction("IMM", "SELF", "SADD", immediate=-3)),
+        ("RHS", "mux_a.SELF", 5, Instruction("SELF", "IMM", "SADD", immediate=5)),
+    ),
+)
+def test_add_immediate_preserves_the_nonliteral_operand(
+    side, route_template, immediate, expected
+):
+    design = OpenEdgeDesign(
+        num_rows=1,
+        num_columns=1,
+        max_columns=1,
+        instructions_per_pe=2,
+        context_memory_depth=4,
+        kernel_memory_depth=2,
+        kernel_id=1,
+        kernel_columns=(0,),
+    )
+    mapping = _mapping(
+        design,
+        (
+            {
+                "node": "operand",
+                "instance": "pe.0.0",
+                "template": route_template,
+                "time": 0,
+            },
+            {
+                "node": "add",
+                "instance": "pe.0.0",
+                "template": f"exec.ADD_IMM_{side}",
+                "time": 0,
+                "binds": {"immediate": str(immediate)},
+            },
+            {
+                "node": "exit",
+                "instance": "pe.0.0",
+                "template": "exec.EXIT",
+                "time": 1,
+            },
+        ),
+    )
+    program = design.lower_mapping(mapping)
+    assert program.imem_words[0][0] == encode_instruction(expected)
+
+
 def test_fabric_declares_explicit_bind_sources_and_uniform_route_cost():
     design = OpenEdgeDesign(kernel_columns=(0,))
     pe = design.fabric_document()["types"]["openedge_pe"]
@@ -189,6 +237,56 @@ def test_one_producer_fans_out_to_data_and_select_flag_planes():
         Instruction("ZERO", "ZERO", "BZFA", flag="RCT")
     )
     assert sum(decision.node == "producer" for decision in program.decisions) == 3
+
+
+def test_select_predicate_can_cross_two_flag_torus_hops():
+    design = OpenEdgeDesign(
+        num_rows=3,
+        num_columns=1,
+        max_columns=1,
+        instructions_per_pe=4,
+        context_memory_depth=16,
+        kernel_memory_depth=4,
+        kernel_id=1,
+        kernel_columns=(0,),
+    )
+    mapping = _mapping(
+        design,
+        (
+            {
+                "node": "producer",
+                "instance": "pe.0.0",
+                "template": "exec.CONST",
+                "time": 0,
+                "binds": {"immediate": "-5"},
+            },
+            {
+                "node": "producer",
+                "instance": "pe.0.1",
+                "template": "route_flag.RCT",
+                "time": 1,
+            },
+            {
+                "node": "producer",
+                "instance": "pe.0.2",
+                "template": "mux_flag.RCT",
+                "time": 2,
+            },
+            {"node": "false", "instance": "pe.0.2", "template": "mux_a.ZERO", "time": 2},
+            {"node": "true", "instance": "pe.0.2", "template": "mux_b.ZERO", "time": 2},
+            {"node": "select", "instance": "pe.0.2", "template": "exec.SELECT", "time": 2},
+            {"node": "exit.0", "instance": "pe.0.0", "template": "exec.EXIT", "time": 3},
+            {"node": "exit.1", "instance": "pe.0.1", "template": "exec.EXIT", "time": 3},
+            {"node": "exit.2", "instance": "pe.0.2", "template": "exec.EXIT", "time": 3},
+        ),
+    )
+    program = design.lower_mapping(mapping)
+    assert program.imem_words[1][1] == encode_instruction(
+        Instruction("RCT", "ZERO", "SADD")
+    )
+    assert program.imem_words[2][2] == encode_instruction(
+        Instruction("ZERO", "ZERO", "BZFA", flag="RCT")
+    )
 
 
 def test_straight_line_mapping_lowers_to_exact_imem_and_kmem(tmp_path):
