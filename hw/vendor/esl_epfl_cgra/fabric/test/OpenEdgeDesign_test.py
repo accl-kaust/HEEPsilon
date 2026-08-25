@@ -89,7 +89,7 @@ def _mapping(design, decisions, *, ii=2, io=()):
         "schema": "cgra-mapping/1",
         "fabric": design.fingerprint,
         "ii": ii,
-        "contexts": design.parameters.instructions_per_pe,
+        "contexts": design.context_count,
         "decisions": list(decisions),
         "io": list(io),
         "provenance": {"generator": "Grail.emit_mapping/1", "dfg": "focused"},
@@ -121,6 +121,116 @@ def test_parameterized_widths_and_kernel_word_follow_rtl_package():
     assert parameters.kmem_width == 6 + 7 + 4
     word = encode_kernel_word(parameters, columns=(1, 2), start_address=32, instruction_count=9)
     assert word == (0b000110 << 11) | (32 << 4) | 8
+
+
+def test_effective_context_capacity_accounts_for_all_column_blocks():
+    design = OpenEdgeDesign(
+        num_rows=1,
+        num_columns=2,
+        max_columns=2,
+        instructions_per_pe=8,
+        context_memory_depth=10,
+        kernel_memory_depth=2,
+        kernel_id=1,
+        kernel_columns=(0, 1),
+        kernel_start_address=2,
+    )
+    assert design.context_count == 4
+    document = design.fabric_document()
+    assert document["meta"]["context_count"] == 4
+    assert document["attrs"]["context_count"] == 4
+    program = design.lower_mapping(
+        _mapping(
+            design,
+            (
+                {
+                    "node": "exit.0",
+                    "instance": "pe.0.0",
+                    "template": "exec.EXIT",
+                    "time": 3,
+                },
+                {
+                    "node": "exit.1",
+                    "instance": "pe.1.0",
+                    "template": "exec.EXIT",
+                    "time": 3,
+                },
+            ),
+        )
+    )
+    exit_word = encode_instruction(Instruction(operation="EXIT"))
+    assert program.kernel.instruction_count == 4
+    assert program.imem_words[0][5] == exit_word
+    assert program.imem_words[0][9] == exit_word
+
+    with pytest.raises(FabricError, match="no complete instruction epoch"):
+        OpenEdgeDesign(
+            num_rows=1,
+            num_columns=2,
+            max_columns=2,
+            instructions_per_pe=8,
+            context_memory_depth=4,
+            kernel_memory_depth=2,
+            kernel_id=1,
+            kernel_columns=(0, 1),
+            kernel_start_address=3,
+        )
+
+
+def test_register_holds_share_the_single_native_write_port():
+    design = OpenEdgeDesign(kernel_columns=(0,))
+    pe = design.fabric_document()["types"]["openedge_pe"]
+    resources = {resource["id"]: resource for resource in pe["resources"]}
+    assert resources["register_write_port"] == {
+        "id": "register_write_port",
+        "kind": "internal",
+        "cap": 1,
+    }
+    templates = {template["id"]: template for template in pe["templates"]}
+    for template_id in ("reg0.hold0", "reg1.hold0"):
+        assert {
+            "res": "register_write_port",
+            "n": 1,
+            "at": 0,
+        } in templates[template_id]["am"]
+
+
+def test_control_targets_use_unsigned_raw_immediates():
+    design = OpenEdgeDesign(
+        num_rows=1,
+        num_columns=1,
+        max_columns=1,
+        instructions_per_pe=8192,
+        context_memory_depth=8192,
+        kernel_memory_depth=2,
+        kernel_id=1,
+        kernel_columns=(0,),
+    )
+    mapping = _mapping(
+        design,
+        (
+            {
+                "node": "jump",
+                "instance": "pe.0.0",
+                "template": "exec.JUMP_IMM",
+                "time": 0,
+                "binds": {"target": "5000"},
+            },
+            {
+                "node": "exit",
+                "instance": "pe.0.0",
+                "template": "exec.EXIT",
+                "time": 5000,
+            },
+        ),
+        ii=1,
+    )
+    program = design.lower_mapping(mapping)
+    assert program.imem_words[0][0] == encode_instruction(
+        Instruction("IMM", "ZERO", "JUMP", immediate=5000)
+    )
+    with pytest.raises(FabricError, match="signed 13 bits"):
+        Instruction(operation="SADD", immediate=5000)
 
 
 @pytest.mark.parametrize(

@@ -138,6 +138,18 @@ class OpenEdgeDesign:
                 "kernel_columns must be strictly ascending so synchronizer "
                 "relocation preserves IMEM column-block order"
             )
+        available_contexts = (
+            self.parameters.context_memory_depth - kernel_start_address
+        )
+        self.context_count = min(
+            self.parameters.instructions_per_pe,
+            available_contexts // len(self.kernel_columns),
+        )
+        if self.context_count < 1:
+            raise FabricError(
+                "kernel column blocks leave no complete instruction epoch "
+                "in context memory"
+            )
         low = -(1 << (IMMEDIATE_WIDTH - 1))
         high = (1 << (IMMEDIATE_WIDTH - 1)) - 1
         if (
@@ -202,6 +214,7 @@ class OpenEdgeDesign:
             resources.extend(
                 (
                     Resource("issue", "internal", capacity=1),
+                    Resource("register_write_port", "internal", capacity=1),
                     Resource("mux_a_select", "internal", capacity=1),
                     Resource("mux_b_select", "internal", capacity=1),
                     Resource("flag_select", "internal", capacity=1),
@@ -519,7 +532,7 @@ class OpenEdgeDesign:
                     ),
                 )
             for register in range(4):
-                for delay in range(self.parameters.instructions_per_pe):
+                for delay in range(self.context_count):
                     add(
                         Template(
                             f"reg{register}.hold{delay}",
@@ -532,6 +545,7 @@ class OpenEdgeDesign:
                                     f"reg{register}",
                                     span=(0, delay),
                                 ),
+                                Allocation("register_write_port", at=0),
                             ),
                             hop_weight=1,
                             attrs={
@@ -641,14 +655,14 @@ class OpenEdgeDesign:
             "meta": {
                 "generator": "OpenEdgeCGRA.OpenEdgeDesign/1",
                 "name": "openedgecgra",
-                "context_count": self.parameters.instructions_per_pe,
+                "context_count": self.context_count,
                 "data_width": 32,
             },
             "types": {type_id: self._pe_spec.to_wire()},
             "instances": instances,
             "nets": sorted(nets, key=lambda item: tuple(item["pins"])),
             "attrs": {
-                "context_count": self.parameters.instructions_per_pe,
+                "context_count": self.context_count,
                 "data_width": 32,
                 "num_rows": self.parameters.num_rows,
                 "num_columns": self.parameters.num_columns,
@@ -712,10 +726,10 @@ class OpenEdgeDesign:
                 f"mapping fabric {mapping.fabric} does not match OpenEdgeDesign "
                 f"{self.fingerprint}"
             )
-        if mapping.contexts != self.parameters.instructions_per_pe:
+        if mapping.contexts != self.context_count:
             raise FabricError(
                 f"mapping declares {mapping.contexts} contexts; design has "
-                f"{self.parameters.instructions_per_pe}"
+                f"{self.context_count}"
             )
 
         active_instances = {
@@ -754,7 +768,7 @@ class OpenEdgeDesign:
                     f"{sorted(expected_binds)}, got {sorted(decision.binds)}"
                 )
             pc = decision.time - 1 if action.kind == "register" else decision.time
-            if not 0 <= pc < self.parameters.instructions_per_pe:
+            if not 0 <= pc < self.context_count:
                 raise FabricError(
                     f"{decision.instance}.{decision.template} cannot encode PC {pc}"
                 )
@@ -786,7 +800,7 @@ class OpenEdgeDesign:
             if action.bind is not None:
                 semantic = decision.binds[action.bind]
                 try:
-                    Instruction(immediate=semantic)
+                    Instruction(operation=action.operation, immediate=semantic)
                 except FabricError as error:
                     raise FabricError(f"{source}: {error}") from error
                 self._claim(word_claims, "immediate", semantic, source)
@@ -818,7 +832,7 @@ class OpenEdgeDesign:
                     control_flow.append((pc, -1, action.control))
                 else:
                     target = decision.binds[action.bind]
-                    if not 0 <= target < self.parameters.instructions_per_pe:
+                    if not 0 <= target < self.context_count:
                         raise FabricError(
                             f"{source}: branch target {target} is outside IMEM"
                         )

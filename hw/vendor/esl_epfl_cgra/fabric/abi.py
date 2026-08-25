@@ -54,6 +54,7 @@ ALU_OPERATIONS = {
     "SWI": 24,
     "EXIT": 25,
 }
+CONTROL_TARGET_OPERATIONS = frozenset(("BEQ", "BNE", "BLT", "BGE", "JUMP"))
 NOP_INSTRUCTION = ("ZERO", "ZERO", "NOP", "-", "SELF", "0")
 
 
@@ -157,10 +158,18 @@ class Instruction:
             raise FabricError("register destination must be R0-R3 or absent")
         if isinstance(self.immediate, bool) or not isinstance(self.immediate, int):
             raise FabricError("immediate must be an integer")
-        low = -(1 << (IMMEDIATE_WIDTH - 1))
-        high = (1 << (IMMEDIATE_WIDTH - 1)) - 1
-        if not low <= self.immediate <= high:
-            raise FabricError(f"immediate {self.immediate} does not fit signed 13 bits")
+        if self.operation in CONTROL_TARGET_OPERATIONS:
+            if not 0 <= self.immediate < (1 << IMMEDIATE_WIDTH):
+                raise FabricError(
+                    f"control target {self.immediate} does not fit unsigned 13 bits"
+                )
+        else:
+            low = -(1 << (IMMEDIATE_WIDTH - 1))
+            high = (1 << (IMMEDIATE_WIDTH - 1)) - 1
+            if not low <= self.immediate <= high:
+                raise FabricError(
+                    f"immediate {self.immediate} does not fit signed 13 bits"
+                )
 
     @classmethod
     def from_fixture(cls, fields: Sequence[str]):

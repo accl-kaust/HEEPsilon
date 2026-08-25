@@ -9,6 +9,6 @@
   upstream:
   {
     url: https://github.com/accl-kaust/OpenEdgeCGRA.git
-    rev: bd4522a464070c53fb36deeb47a9404ac9c30aa3
+    rev: 033d01624723e2db4065dd846b0b3d713377eae9
   }
 }
